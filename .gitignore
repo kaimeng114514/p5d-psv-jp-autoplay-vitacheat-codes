@@ -1,0 +1,4 @@
+﻿# nothing to ignore
+*.pyc
+__pycache__/
+

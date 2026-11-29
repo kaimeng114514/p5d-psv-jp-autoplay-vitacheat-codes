@@ -1,0 +1,80 @@
+Auto-play branch disassembly evidence
+=====================================
+
+All eboot files below are decrypted plain ELF (e.g. produced with FAGDec on a real console).
+
+
+1) Asian version 1.00 (PCSH10109) around 0x8111B6FC
+--------------------------------------------------
+
+8111b6e0  bne      #0x8111b6ec
+8111b6e2  movs     r3, #1
+8111b6e4  lsls.w   r5, r3, r1
+8111b6e8  bics.w   r5, sl, r5
+8111b6ec  ldr.w    lr, [lr, #0x30]
+8111b6f0  mov      sl, r5
+8111b6f2  cmp.w    lr, #0
+8111b6f6  bne      #0x8111b6d0
+8111b6f8  ands     r1, fp, #0x40
+8111b6fc  beq      #0x8111b764        <== patched by the cheat
+8111b6fe  ldr      r0, [sp]
+8111b700  cmp      r0, #1
+8111b702  bne.w    #0x8111bd6a
+8111b706  ands     r0, r8, #4
+8111b70a  beq      #0x8111b718
+
+bytes at 0x8111B6FC:  32 D0   (Thumb `beq`)
+
+
+2) JP version 1.00 (PCSG01030) around the same address
+------------------------------------------------------
+
+The 64-byte window around 0x8111B6FC is byte-identical to the Asian 1.00 build:
+
+  asia  : 000febd11bf0400132d00098012840f0 ...
+  jp100 : 000febd11bf0400132d00098012840f0 ...
+
+=> the Asian cheat code works unchanged on JP 1.00.
+
+
+3) JP version 1.03 (PCSG01030, after the official update) around 0x8111A0EC
+---------------------------------------------------------------------------
+
+8111a0d0  bne      #0x8111a0dc
+8111a0d2  movs     r3, #1
+8111a0d4  lsls.w   r5, r3, r1
+8111a0d8  bics.w   r5, sl, r5
+8111a0dc  ldr.w    lr, [lr, #0x30]
+8111a0e0  mov      sl, r5
+8111a0e2  cmp.w    lr, #0
+8111a0e6  bne      #0x8111a0c0
+8111a0e8  ands     r1, fp, #0x40
+8111a0ec  beq      #0x8111a154        <== patched by the cheat
+8111a0ee  ldr      r0, [sp]
+8111a0f0  cmp      r0, #1
+8111a0f2  bne.w    #0x8111a75a
+8111a0f6  ands     r0, r8, #4
+8111a0fa  beq      #0x8111a108
+
+bytes at 0x8111A0EC:  32 D0   (same `beq` instruction)
+
+
+4) Fingerprint match used to find the JP 1.03 address
+-----------------------------------------------------
+
+baseline (JP/Asia 1.00) target VA : 0x8111B6FC  -> file offset 0x11B7DC
+fingerprint window            : file offset 0x11B7C4, length 48 bytes
+JP 1.03 exact match           : file offset 0x11A1B4
+target in JP 1.03             : 0x11A1B4 + 24 = 0x11A1CC (file) -> VA 0x8111A0EC
+
+ELF mapping:  file = 0xE0 + (VA - 0x81000000)
+
+
+5) Patch value
+--------------
+
+Original instruction : 0xD032  (`beq +0x64`)
+Patched value        : 0x1C00  (Thumb `adds r0, r0, #0`, i.e. `mov r0,r0` / NOP)
+Written little-endian: 00 1C
+
+After the branch is NOP-ed, execution always falls through into the auto-play handling block.
