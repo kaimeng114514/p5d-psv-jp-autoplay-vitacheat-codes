@@ -1,4 +1,4 @@
-# P5D PSV 日版自动演奏 金手指（VitaCheat）
+﻿# P5D PSV 日版自动演奏 金手指（VitaCheat）
 
 《Persona 5 Dancing in Starlight》**日版卡带 / 日版数字版（PCSG01030，1.03）** 的
 **自动演奏 / AUTO PLAY** VitaCheat 金手指。
@@ -75,3 +75,9 @@ beq  0x8111A154        ; 不自动演奏时跳过
 
 仅供个人测试/学习使用。修改游戏内存属于非官方行为，请自行承担风险；
 请勿用于商业用途。游戏版权归 ATLUS / SEGA 所有。
+
+## 下载（GitHub Release）
+
+- **发行版页面**：<https://github.com/kaimeng114514/p5d-psv-jp-autoplay-vitacheat-codes/releases/tag/v1.0.0>
+- **金手指文件直链**：
+  <https://github.com/kaimeng114514/p5d-psv-jp-autoplay-vitacheat-codes/releases/download/v1.0.0/PCSG01030.psv>
