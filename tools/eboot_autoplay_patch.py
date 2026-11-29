@@ -21,7 +21,12 @@ import zlib
 
 
 def build_self(base, elf):
-    """Wrap an ELF into a SCE SELF using a known plain SELF as header template."""
+    """Wrap an ELF into a SCE SELF using a known plain SELF as header template.
+
+    Segments are zlib-compressed, the control-info NPDRM digest is filled with the ELF SHA-256
+    and the SELF digest entry is zeroed (this is the layout that rePatch/plain-SELF loading needs).
+    """
+    from hashlib import sha256
     (magic, version, sdk_type, header_type, metadata) = struct.unpack_from("<IIHHI", base, 0)
     assert magic == 0x454353, "template is not a SCE SELF"
     (header_len, elf_filesize, self_filesize, unknown, self_offset, appinfo_offset, elf_offset,
@@ -57,20 +62,31 @@ def build_self(base, elf):
     total = header_len + e_phoff + e_phnum * e_phentsize
     for i in range(e_phnum):
         total = max(total, new_off[i] + len(comp[i]))
-    total = (total + 0xF) & ~0xF
+    out = bytearray(total)
+    out[0:header_len] = base[0:header_len]
+    struct.pack_into("<Q", out, 32, total)   # self_filesize
+    struct.pack_into("<Q", out, 24, total)   # elf_filesize (informational)
+    for i in range(e_phnum):
+        struct.pack_into("<4Q", out, section_info_offset + i * 32,
+                         new_off[i], len(comp[i]), old[i][2], old[i][3])
+    out[header_len:header_len + 52] = elf[:52]
+    dst = header_len + e_phoff
+    out[dst:dst + e_phnum * e_phentsize] = base[phdr_offset:phdr_offset + e_phnum * e_phentsize]
+    for i in range(e_phnum):
+        if comp[i]:
+            out[new_off[i]:new_off[i] + len(comp[i])] = comp[i]
 
-    out = bytearray(base[:header_len])
-    # zero the NPDRM digest field area the same way FAGDec-based rebuilds do
-    struct.pack_into("<Q", out, 0x08, version)
-    struct.pack_into("<I", out, 0x0C, sdk_type)
-    for i in range(e_phnum):
-        o, l, c, e = old[i]
-        struct.pack_into("<4Q", out, section_info_offset + i * 32, new_off[i], len(comp[i]), 2, 2)
-    if len(out) < total:
-        out += b"\0" * (total - len(out))
-    for i in range(e_phnum):
-        out[new_off[i]:new_off[i] + len(comp[i])] = comp[i]
-    struct.pack_into("<Q", out, 0x18, total)   # self_filesize
+    digest = sha256(elf).digest()
+    co, end = controlinfo_offset, controlinfo_offset + controlinfo_size
+    while co + 16 <= end:
+        ctype, csize, nxt = struct.unpack_from("<IIQ", out, co)
+        if ctype == 4 and co + 16 + 0x34 <= total:
+            out[co + 16 + 0x14:co + 16 + 0x34] = digest
+        elif ctype == 5 and co + 16 + 0x80 <= total:
+            out[co + 16:co + 16 + 0x80] = b"\0" * 0x80
+        if not nxt or csize == 0:
+            break
+        co += csize
     return bytes(out)
 
 
